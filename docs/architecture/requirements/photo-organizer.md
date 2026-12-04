@@ -554,7 +554,7 @@ Focused scenarios:
 
 Unit tests use synthetic metadata/provider objects. Integration tests use temporary directories, byte fixtures, and SQLite databases. Validate the provided HEIC locally with ExifTool and a fake geocoder; never commit the private image or send its coordinates during assistant validation. Real provider smoke tests, if later authorized, use public nonpersonal example coordinates and are not required for routine tests.
 
-GitHub-hosted continuous integration and the hosted Copilot review loop are selected. Run normal checks without skip markers or Actions suppression; keep local self-review and applicable validation. Future application workflows run without private keys/photos; macOS-specific validation is local. No workflow exists at publication time, so these documentation pull requests do not claim a hosted test run or passing application checks. Add the application checks with the authorized package/testing work, not as an unrelated documentation-bootstrap change.
+GitHub-hosted continuous integration and the hosted Copilot review loop are selected. Run normal checks without skip markers or Actions suppression; keep local self-review and applicable validation. Future application workflows run without private keys/photos; macOS-specific validation is local. No repository-defined application/test workflow exists at publication time; GitHub may register a dynamic Copilot workflow for the hosted reviews. These documentation pull requests therefore do not claim a hosted application-test run or passing application checks. Add the application checks with the authorized package/testing work, not as an unrelated documentation-bootstrap change.
 
 ### O. Approval, Publication, and Next Actions
 
