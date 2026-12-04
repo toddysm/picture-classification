@@ -1,6 +1,6 @@
 # Photo Organizer - Product Requirements and Engineering Design
 
-- Status: design and breakdown approved on 2026-12-04; publication under review; implementation not authorized.
+- Status: design and breakdown approved on 2026-12-04; review clarifications incorporated; application implementation not authorized.
 - Prepared for: @toddysm.
 - Updated: 2026-12-04.
 - Feature: [#1](https://github.com/toddysm/picture-classification/issues/1).
@@ -8,11 +8,11 @@
 - Design publication: [#9](https://github.com/toddysm/picture-classification/issues/9).
 - Planning format: full, document-backed.
 - Validation mode: GitHub-hosted continuous integration and hosted review.
-- Publication: review copy on `prd/photo-organizer-d96e8013`; no application implementation or merge is authorized.
+- Publication: inventory [#10](https://github.com/toddysm/picture-classification/pull/10) merged; design [#11](https://github.com/toddysm/picture-classification/pull/11) authorized to merge after feedback and validation gates pass; no application implementation is authorized.
 - Approval: [design and breakdown checkpoint](https://github.com/toddysm/picture-classification/issues/1#issuecomment-7419851828).
 - Approved draft SHA-256 (256-bit Secure Hash Algorithm): `5eeae115947ee7c595b6e8f428a260b02a934fae84f0601a81bf64877c2c4681`, together with the path-independent catalog clarification captured in [#4](https://github.com/toddysm/picture-classification/issues/4).
 
-This document publishes the approved requirements, technical choices, defaults, and work breakdown. It incorporates the approved catalog clarification and updates publication/tracking status; it does not expand implementation scope. Design approval is not evidence that the application exists or its validation gates have passed. Publication is authorized, but moving photos, reading credentials, making location requests, merging changes, and building the application remain separately gated.
+This document publishes the approved requirements, technical choices, defaults, and work breakdown. It incorporates the approved catalog clarification and review details for the existing safety, privacy, validation, and documentation obligations; it does not add implementation features or rewrite captured work-item bodies. Design approval is not evidence that the application exists or its validation gates have passed. The two documentation merges are authorized subject to their gates; moving photos, reading credentials, making location requests, and building the application remain separately gated.
 
 ## Part I - Product Requirements
 
@@ -98,6 +98,8 @@ Install a Python package exposing one `photo-organizer` command. The command acc
 
 Both `--copy` and `--move` together are a usage error, not "last flag wins." Implement explicit Click validation for one resulting transfer mode rather than relying on native paired-boolean ordering.
 
+**Online consent:** during planning, if an uncached provider lookup is needed, show the coordinate-disclosure notice and require an affirmative Click confirmation before any network request, cache/import write, or transfer. The default answer is no. Acceptance applies only to this invocation and is held in memory; neither a configured API key nor an earlier run counts as consent. Declining, end-of-input, or a noninteractive invocation without a terminal is an explicit usage failure (exit 2) with no such effects. Cache-only processing and ordinary dry runs do not prompt. No persistent consent setting or additional flag is introduced in the initial command.
+
 Examples, not executable commands until implementation exists:
 
 ```bash
@@ -125,6 +127,8 @@ All names, coordinates implied by distances, and filenames in these samples are 
 ```text
 Mode: COPY - source originals will be retained
 Location fidelity: city - cache radius: 100 m
+Privacy: uncached lookups send coordinates and lookup settings to Geoapify; photo bytes and paths stay local.
+Send photo coordinates to Geoapify for this invocation? [y/N]: y
 
 COPIED IMG_0001.HEIC -> 2025-06-14/Example City, Example State, Example Country/IMG_0001.HEIC
   Location: API lookup
@@ -136,6 +140,51 @@ Summary: 3 scanned; 2 new copies; 1 duplicate copy; 0 errors
 Source files removed: 0
 Geocoding requests: 1; exact cache hits: 0; proximity cache hits: 1
 Powered by Geoapify. Location data attribution follows the provider's requirements.
+```
+
+**Successful explicit move, using cached locations:**
+
+```text
+Mode: MOVE - source removal requires verified targets and durable registration
+Location fidelity: street - cache radius: 10 m
+
+MOVED IMG_0010.HEIC -> 2025-06-14/Example City, Example State, Example Country/Example Street/IMG_0010.HEIC
+DUPLICATE MOVED IMG_0011.HEIC -> source/Duplicates/IMG_0011.HEIC
+
+Summary: 2 scanned; 1 new move; 1 duplicate move; 0 errors
+Source files removed: 2
+Geocoding requests: 0; exact cache hits: 1; proximity cache hits: 0
+```
+
+**Copy invocation finding registered but unfinished move cleanup:**
+
+```text
+Mode: COPY - source originals will be retained
+
+PENDING MOVE CLEANUP IMG_0010.HEIC - target verified and registered; source retained
+No additional transfer or import was recorded for this pending operation.
+To request cleanup, rerun with --move and the same source, destination, and catalog.
+Source and target identities will be checked again before any removal.
+
+Summary: 1 scanned; 0 new copies; 0 duplicate copies; 1 pending move cleanup
+Source files removed: 0
+Geocoding requests: 0
+Result: recovery incomplete (exit 1); no source deletion was attempted
+```
+
+**Coarser location from a cached successful street lookup:**
+
+```text
+Mode: COPY - source originals will be retained
+Location fidelity: street - cache radius: 10 m
+
+COPIED IMG_0020.HEIC -> 2025-06-14/Example City, Example State, Example Country/IMG_0020.HEIC
+  Location: exact cache hit; requested: street; achieved: city
+  Fallback: the successful street lookup supplied no usable street; using its valid city
+
+Summary: 1 scanned; 1 new copy; 0 duplicate copies; 1 fidelity downgrade; 0 errors
+Source files removed: 0
+Geocoding requests: 0; exact cache hits: 1; proximity cache hits: 0
 ```
 
 **Read-only preview with an unresolved location and missing coordinates:**
@@ -156,6 +205,14 @@ Resolve uncached locations with --dry-run --resolve-locations.
 Files with missing metadata need review; no destination was guessed.
 ```
 
+**Declined or unavailable online consent:**
+
+```text
+Error: Online geocoding was not authorized (default: no).
+No coordinates were sent; no transfers, cache writes, or import records were made.
+Run interactively to review and accept coordinate disclosure, or use --dry-run offline.
+```
+
 **Actionable configuration failure:**
 
 ```text
@@ -168,14 +225,14 @@ Use --dry-run to preview cached locations without network access.
 
 Baseline: no implementation; manual effort, throughput, and export volume are unmeasured. Targets below are release correctness gates, not measured production results.
 
-| Outcome | Release target and timeframe | Evidence |
-| --- | --- | --- |
-| Preserve originals by default | Zero source deletions or content/embedded-metadata modifications in all copy-mode cases before first copy release. | Source bytes, existence, and operation records in tests; filesystem access-time changes are not a byte-identity violation. |
-| Exact copies | Every completed target matches the source SHA-256 and byte size before its catalog registration. | Fresh destination reads and recorded verification. |
-| Avoid repeats | Every byte-identical known input in acceptance fixtures is classified as duplicate; no new canonical row replaces its existing identity. | Catalog and repeated-run integration tests. |
-| Avoid preview cost | Zero HTTP requests and transfer/import mutations in ordinary dry-run tests. | Mock request counts, filesystem snapshots, table counts. |
-| Safe explicit move | Zero source removals before destination verification and durable registration under injected failures. | Failpoints around each state transition. |
-| Reduce repeated lookups | Compatible exact/proximity hits make zero provider requests; misses respect request policy. | Request/hit counters and threshold tests. |
+| Outcome | Release target | Milestone gate (section 14) | Evidence |
+| --- | --- | --- | --- |
+| Preserve originals by default | Zero source deletions or content/embedded-metadata modifications in all copy-mode cases. | M3 copy acceptance; recheck copy recovery at M4 and the full suite at M5. | Source bytes, existence, and operation records in tests; filesystem access-time changes are not a byte-identity violation. |
+| Exact copies | Every completed target matches the source SHA-256 and byte size before its catalog registration. | M3 for copy; M4 for move; both again at M5. | Fresh destination reads and recorded verification. |
+| Avoid repeats | Every byte-identical known input in acceptance fixtures is classified as duplicate; no new canonical row replaces its existing identity. | M2 classification; M3 copy and M4 move routing; all again at M5. | Catalog and repeated-run integration tests. |
+| Avoid preview cost | Zero HTTP requests and transfer/import mutations in ordinary dry-run tests. | M2 read-only preview; regression gate at M3-M5. | Mock request counts, filesystem snapshots, table counts. |
+| Safe explicit move | Zero source removals before destination verification and durable registration under injected failures. | M4 move acceptance; full failure/restart suite again at M5. | Failpoints around each state transition. |
+| Reduce repeated lookups | Compatible exact/proximity hits make zero provider requests; misses respect request policy. | M2 resolver/preview acceptance; integrated regressions at M3-M5. | Request/hit counters and threshold tests. |
 
 Guardrails: API requests, cache ambiguity, achieved-fidelity downgrade counts, per-file failures, source-removal count, bytes copied, and total duration. Geographic correctness is not guaranteed by a reuse radius; the tool reports approximation/fallback rather than claiming perfect address accuracy.
 
@@ -205,7 +262,7 @@ The external catalog records real-run summaries and operations for longitudinal 
 
 Run as the existing operating-system user, without elevation. Source photos need read access; the library and catalog need write access for a real import. Routing duplicates in either copy or move mode also requires write access within `source/Duplicates` and permission to create it in the source directory if missing. Move additionally requires permission to remove original source entries. Ordinary dry runs require no write access; explicit location-resolution previews need catalog/cache write access only.
 
-Photo bytes, hashes, metadata, run history, and cache remain local/external to the code repository. Only configured coordinates and lookup settings go to the selected provider over certificate-verified HTTPS. Geography-service residency and retention are provider-controlled; no in-region-processing or compliance guarantee is made. The operator must knowingly accept that disclosure before an online run.
+Photo bytes, hashes, metadata, run history, and cache remain local/external to the code repository. Only configured coordinates and lookup settings, authenticated with the selected provider's credential, go to that provider over certificate-verified HTTPS. Geography-service residency and retention are provider-controlled; no in-region-processing or compliance guarantee is made. Section 7's default-no, per-invocation confirmation captures the operator's acceptance before the first uncached request and before writes/transfers. Rejection, missing terminal, or end-of-input makes no request and starts no mutation; an API key alone is not consent.
 
 Keep the environment file out of packaging/Git. Load `GEOAPIFY_API_KEY` only for Geoapify, never reuse it with another provider, and never log it, the complete request URL, or an unsanitized transport exception. Rotation is replacement in the process environment/selected file.
 
@@ -227,11 +284,11 @@ The operator approved the six canonical fidelity names, radius table, folder-lab
 
 ### 14. Rollout and Milestones
 
-1. Design review: design and dependency-aware breakdown approved; repository publication and explicitly authorized merges remain pending before implementation.
-2. Read-only preview: metadata, catalog lookup, fidelity, and request-free dry-run checks pass.
-3. Copy acceptance: new/duplicate byte-identical copying, repeated runs, and source-preservation gates pass.
-4. Move acceptance: failpoints and restart tests prove ordering; test first against disposable copies.
-5. Release: local HEIC validation, full chosen-mode checks, user documentation, and merged capability-inventory close-out.
+1. **M1 - Design review:** design and dependency-aware breakdown approved; publication accepted only after the authorized documentation merges. Implementation still needs its separate authorization.
+2. **M2 - Read-only preview:** metadata, catalog lookup, fidelity, duplicate classification, and request-free dry-run checks pass.
+3. **M3 - Copy acceptance:** new/duplicate byte-identical copying, repeated runs, and source-preservation gates pass.
+4. **M4 - Move acceptance:** failpoints and restart tests prove ordering; test first against disposable copies.
+5. **M5 - Release:** recheck every section 8 target in the integrated suite; require local HEIC validation, full chosen-mode checks, user documentation, and merged capability-inventory close-out.
 
 No delivery dates, public launch, marketing event, commercial previews, or regional cloud rollout were requested. This personal CLI uses the above evidence gates rather than inventing a cloud-service launch schedule. Making the repository public remains a separate operator action.
 
@@ -243,13 +300,13 @@ The organizer is a local, single-worker Python package with a Click command, an 
 
 ### B. Pre-requisites
 
-Requirements come from [#1](https://github.com/toddysm/picture-classification/issues/1), its clarifications, and the required [#2](https://github.com/toddysm/picture-classification/issues/2). Copy/duplicate routing approval is recorded separately. The full design, default values, and seven-item breakdown are approved, and hosted validation is selected. The two documentation publication pull requests are authorized but must remain unmerged; application implementation is not authorized.
+Requirements come from [#1](https://github.com/toddysm/picture-classification/issues/1), its clarifications, and the required [#2](https://github.com/toddysm/picture-classification/issues/2). Copy/duplicate routing approval is recorded separately. The full design, default values, and seven-item breakdown are approved, and hosted validation is selected. Inventory [#10](https://github.com/toddysm/picture-classification/pull/10) is merged; the operator authorized fixing, replying to, and resolving design [#11](https://github.com/toddysm/picture-classification/pull/11) feedback and merging after its gates pass. Application implementation is not authorized.
 
 The initial snapshot's independent proximity option and Git-tracked catalog proposal are superseded by later decisions. This document incorporates fidelity-derived proximity, external state, and path-independent historical duplicate identity without rewriting frozen issue bodies.
 
 ### C. Introduction
 
-The implementation gap is the entire organizer, not a change to an existing product. Build the operator's recurring-export workflow now, using existing metadata/database libraries and one provider rather than designing a large extensibility platform.
+The implementation gap is the entire organizer, not a change to an existing product. Timing is operator-led: Todd requested help with recurring phone exports and supplied a concrete photo while defining the workflow. That current request motivates completing the design now; no external deadline, measured urgency, or launch commitment was supplied. Implementation begins only after its separate authorization. Reuse existing metadata/database libraries and one provider rather than designing a large extensibility platform.
 
 ### D. Design
 
@@ -281,6 +338,10 @@ Shared typed models cover validated configuration, photo metadata, normalized lo
 #### D2. Capture date and coordinates
 
 Read group-qualified original-time and coordinate tags with ExifTool JSON output, without writing metadata. Normalize numeric signed latitude/longitude and validate finite values in latitude [-90, 90] and longitude [-180, 180]. Zero coordinates are valid, not automatically missing.
+
+Compatibility is capability-based, not an unverified numeric version floor. W2 records the executable version using `-config '' -ver`, then requires the actual read-only extraction argument vector to support `-config '' -j -G1 -n`, explicitly requested date/GPS tags, and `-FileType`. Invoke without a shell, with configuration disabled before other options and a safely delimited absolute input path. Within the 30-second/1 MiB bounds, classify explicit input-file errors first; for a readable supported file, require a successful subprocess result and a JSON array containing exactly one file object, `SourceFile`, and the family-1-qualified `File:FileType` field. Present date/GPS tags must use the requested group-qualified/numeric shape. Unsupported options, missing required output structure on a valid input, or invalid JSON fail the compatibility contract explicitly. A corrupt/unsupported input or absent photo metadata remains a per-file input error, not proof that the executable is incompatible.
+
+W2's synthetic extraction fixtures exercise the required flags/output and record the actual tested ExifTool version; its separate private HEIC probe validates format support locally. No untested version range or HEIC certification is inferred merely from `-ver` succeeding.
 
 Date policy:
 
@@ -328,11 +389,13 @@ Use one external SQLite file:
 
 No raw API key or raw provider response is stored. Duplicate transfers never replace the existing canonical photo row.
 
+Completed runs/operations remain as diagnostic history indefinitely; completion does not prune their paths or rows, and fully completed operations are not replayed. The initial command has no selective/age-based journal-pruning operation and does not support manual row deletion. The whole-catalog removal procedure and its loss of deduplication/cache history are explicit in H; pending recovery must be reconciled first. This lifecycle does not turn historical paths into identity or proof of a surviving archive.
+
 Permanent content identity and imported-photo history are path-independent: renaming or reorganizing an archive does not invalidate duplicate detection. Source/target paths belong to machine/run-scoped operation records for safe transfer verification and recovery. Any retained archive location is only an optional last-known hint, never a duplicate identifier or proof of current archive availability. If paths change during unfinished work, report the mismatch rather than blindly resuming or deleting files.
 
 Open read-only during ordinary dry runs. A missing catalog is an explicitly empty initial state for preview, not an error/corruption fallback. Existing corrupted or unsupported-version catalogs are fatal. Real first use initializes a versioned schema; explicit location-resolution previews may initialize/write cache tables without recording imports.
 
-Use transactional schema changes, fail closed on newer schemas, and validate catalog integrity. Use the standard rollback journal, not a cloud-synchronized WAL deployment. A writer holds an operating-system-backed catalog lock; contention stops clearly. Read-only previews use a consistent database read snapshot.
+Use transactional schema changes, fail closed on newer schemas, and validate catalog integrity. Before an incompatible migration, reconcile pending operations, stop all writers, and back up the closed catalog. Do not migrate with unfinished recovery. Use the standard rollback journal, not a cloud-synchronized WAL deployment. A writer holds an operating-system-backed catalog lock; contention stops clearly. Read-only previews use a consistent database read snapshot.
 
 One catalog describes one logical history. Use a closed, reconciled local copy on each machine or a properly supported local filesystem; do not concurrently operate directly on Dropbox/iCloud/NAS copies. Synchronizing the catalog while running, or copying it with pending recovery operations, is unsupported. This tool does not implement merge/sync. Foreign-machine pending operations are reported, never replayed against coincidentally matching local paths.
 
@@ -372,6 +435,8 @@ Validate disjoint source/library roots; do not recursively scan, follow source s
 
 Iterate deterministically. Count examined regular files and separately report unsupported files; ignore directories and reserved duplicate contents. Hash eligible photos first; known inputs bypass metadata/geocoding. A within-run identity map distinguishes committed, valid planned, and unresolved canonical inputs. Failed/unresolved canonical work is never described as successfully imported; dependent same-dump duplicates remain pending with sources intact.
 
+Planning identifies uncached requests before execution. If any are needed, validate provider configuration and obtain section 7's affirmative, in-memory consent before requests, cache/import writes, target creation, or source removal. Refusal/noninteractive input exits 2 without those effects. This preflight does not prompt for duplicate/cache-only work and never enables networking in an ordinary dry run.
+
 For each real eligible operation:
 
 1. Durably record the proposed operation and expected source identity before creating a target.
@@ -389,7 +454,7 @@ Use the same rules under `source/Duplicates`. Reusing an already verified identi
 
 Recovery never assumes the catalog transaction makes filesystem operations atomic. Reconcile prepared/copying/verified/registered states with actual file identity and bytes. Only restart or clean precisely identified tool-owned partial targets. Unknown ownership or changed source/target causes an explicit stop, not deletion or truncation of an unrelated file.
 
-A copy invocation must never complete source deletions from a previous interrupted move. Report that pending cleanup and require an explicit move invocation before deleting. Do not replay foreign-path operations automatically. Normal-user permissions, stable folders during a run, a supported filesystem, and independent backups remain necessary.
+A copy invocation must never complete source deletions from a previous interrupted move. Report that pending cleanup, count it separately rather than as another transfer/import, and return exit 1 for incomplete recovery; require an explicit move invocation before deleting. Do not replay foreign-path operations automatically. Normal-user permissions, stable folders during a run, a supported filesystem, and independent backups remain necessary.
 
 ### PM-1. Requirements Traceability
 
@@ -412,9 +477,9 @@ Safety, locking, bounded I/O, and versioning are directly supporting mechanisms,
 
 Public contract is the command in section 7; there is no inbound web endpoint or queue. Internal provider errors and normalized fields are defined in D6. Preserve CLI defaults within a release series; changing the safe copy default would require an explicit breaking-version decision.
 
-Catalog schema and adapter normalization start at version 1. Make schema upgrades transactional and back up a closed catalog before an incompatible migration. Reject a newer schema rather than treating it as empty. Cache normalization changes invalidate incompatible entries, not historical photo identity.
+Catalog schema and adapter normalization start at version 1. Make schema upgrades transactional and back up a closed, reconciled catalog before an incompatible migration. Reject a newer schema rather than treating it as empty. Code rollback is supported only when the older package explicitly supports the current schema; incompatible schema downgrade is not supported. Retain the latest catalog and use a compatible package/fix-forward path after an incompatible migration, as detailed in N. Cache normalization changes invalidate incompatible entries, not historical photo identity.
 
-Exit codes: 0 for successful processing/preview; an expected uncached offline-preview lookup is pending information, not a failure by itself. Code 1 indicates per-file/dependency/recovery failures with a summary, 2 invalid configuration/usage, and 130 interruption. Authentication failure before any operation is a configuration failure; a failure after successful operations reports partial completion without rolling them back.
+Exit codes: 0 for successful processing/preview; an expected uncached offline-preview lookup is pending information, not a failure by itself. Code 1 indicates per-file/dependency/recovery failures, including pending move cleanup reported under copy, with a summary; 2 indicates invalid configuration/usage, including unavailable or declined online consent; and 130 interruption. Authentication failure before any operation is a configuration failure; a failure after successful operations reports partial completion without rolling them back.
 
 ### PM-3. Measurements and Cost
 
@@ -461,7 +526,9 @@ Use maintained dependencies and test secret redaction, including exception/URL p
 
 ### H. Privacy and Data Sovereignty
 
-The external catalog contains personal location/date history and source-path journal information. Retention is operator-controlled until explicitly removed/backed up; the tool does not auto-publish, sync, or upload it. Keep backups in locations appropriate to the operator's needs.
+The external catalog contains personal location/date history and source-path journal information. Version 1 retains completed `runs` and `operations`, including paths, indefinitely; closing a run does not purge them. There is no selective or age-based prune command, automatic expiry, or supported manual row-deletion procedure in the initial scope. Backing up a catalog does not remove its data.
+
+The supported erasure boundary is the whole external catalog: stop writers, reconcile every pending operation on its originating machine, close the database, and then remove the catalog and any backup/synchronized copies the operator controls. This also discards imported-photo identity and location-cache history; a new catalog cannot recognize prior imports. Keep photo backups independently and do not delete recovery data while work is pending. Selective pruning would be a separately designed capability, not a hidden v1 command. The tool does not auto-publish, sync, or upload the catalog.
 
 Provider coordinate disclosure may cross regions and is governed by provider terms. The design does not promise a specific residency jurisdiction. Ordinary dry runs and cached processing avoid that disclosure. No secret-bearing request or raw photo is persisted in public documentation/test fixtures.
 
@@ -479,7 +546,7 @@ Runbooks: inspect missing fields; configure the environment key; retry after dep
 | Click | Required command-line library; explicit flag/configuration errors. |
 | python-dotenv | Explicit environment-file loading without overriding existing process variables. |
 | filelock | Cross-platform OS-backed single-writer coordination; not a distributed/cloud-sync lock. |
-| ExifTool executable | Maintained HEIC/other metadata parser, read-only. Missing/incompatible executable is an explicit prerequisite error when metadata is needed. |
+| ExifTool executable | Maintained HEIC/other metadata parser, read-only. D2 defines the bounded version/feature/output check; missing executables or failed required capabilities are explicit prerequisite errors when metadata is needed, distinct from bad/missing photo metadata. |
 | SQLite/standard library | External durable identity/cache/journal without a server or Git binary-file merging. |
 | Geoapify | Initial online provider; free quota/rate/attribution terms and private-coordinate disclosure assessed above. Cached/offline paths remain available. |
 | pytest, Ruff, mypy, build | Proposed development tools for behavior, lint, type checks, and packaging; not required at runtime. |
@@ -502,7 +569,9 @@ There is no existing application behavior to regress. As components land, contin
 
 ### N. Rollback
 
-Default copy is the first safety boundary. Before a schema upgrade, use a closed backup; reject unsupported versions instead of destructive downgrade. Reinstall a known compatible package if needed, retaining photos/catalog/journal.
+Default copy is the first safety boundary. Reinstall an older package only if it explicitly supports the current catalog schema; keep the latest catalog/journal and verify compatibility before running it. An incompatible migration is forward-only: preserve the current catalog, including all post-migration imports, and continue with a compatible package or fix forward. An older package must reject that newer schema; no automatic downgrade, catalog merge, or lossless post-migration rollback is promised.
+
+A pre-migration backup is a disaster-recovery point, not a lossless rollback after more imports. If the operator must restore it, first preserve a separate closed copy of the latest catalog and all photo files; never overwrite the sole current catalog. The restored catalog lacks every later import/cache/run record. Reconcile those later files manually before further moves or relying on deduplication; do not automatically replay old operation paths. If preserving complete history is required, use the compatible-package/fix-forward path instead of restoring the older backup. D4 requires pending work to be reconciled before migration/backup.
 
 Source removal in move mode is intentionally destructive and is not undone by rolling back code. Preserve verified target bytes and operation history for recovery; do not promise automatic reverse movement or use bulk deletion. Use disposable copies for first move validation and maintain independent backups.
 
@@ -512,7 +581,7 @@ Each source-producing item includes focused tests, type/lint validation, and the
 
 | Key | Deliverable and acceptance | Immediate prerequisites |
 | --- | --- | --- |
-| W1 - [#3](https://github.com/toddysm/picture-classification/issues/3) | Package/configuration foundation: typed models, validated Click options, environment precedence, safe copy default, conflicting flags rejected; packaging and parser tests. | None. |
+| W1 - [#3](https://github.com/toddysm/picture-classification/issues/3) | Package/configuration foundation: typed models, validated Click options, environment precedence, safe copy default, conflicting flags rejected; packaging/parser tests and the application-check workflow/required-check setup specified in PM-7. | None. |
 | W2 - [#5](https://github.com/toddysm/picture-classification/issues/5) | Read and normalize metadata/build paths: verify local HEIC extraction; date/coordinate validation; all six fidelity paths, fallback, safe names, and filename-change reporting. | [#3](https://github.com/toddysm/picture-classification/issues/3). |
 | W3 - [#4](https://github.com/toddysm/picture-classification/issues/4) | External catalog/cache/journal: path-independent hash/import history, integrity/schema checks, machine/run-scoped operation transactions, writer lock, exact/proximity matching, boundaries/ambiguity/no drift. | [#3](https://github.com/toddysm/picture-classification/issues/3). |
 | W4 - [#6](https://github.com/toddysm/picture-classification/issues/6) | Geoapify resolver behind provider contract: normalize valid data/fallback, enforce cache detail compatibility, redact credentials, bound requests/retries, and report provider failures. | [#3](https://github.com/toddysm/picture-classification/issues/3), [#4](https://github.com/toddysm/picture-classification/issues/4). |
@@ -540,6 +609,10 @@ These are low-confidence planning estimates, not delivery dates or assistant exe
 
 Every implementation item runs the smallest relevant pytest selectors, lint/type checks, and packaging checks where affected. Planned combined gate: `python -m ruff check src tests`, `python -m mypy src`, `python -m pytest`, and `python -m build`. These are future application checks, not commands that can pass before the package exists. Plain Markdown publication uses structural/link/command consistency checks rather than introducing a documentation framework.
 
+**Owner and merge enforcement:** W1 ([#3](https://github.com/toddysm/picture-classification/issues/3)) owns the repository-defined GitHub Actions workflow as part of its existing package/tooling/code-validation obligation. It runs on pull requests and pushes to `main`, without a paths filter that can leave a required check absent. A stable aggregate check named `application-checks` requires successful lint, type, unit/integration, and package-build jobs for the runtime scope actually declared and tested in W1; failed, skipped, cancelled, or missing constituent checks are not success. Later items extend those existing checks with their focused tests; W7 checks documentation/command consistency as well.
+
+`application-checks` must be required by the `main` branch rule before merging W1 or later implementation items. The future Build authorization must explicitly preview and authorize that repository-setting change; it is not performed by this documentation pull request. Confirm a successful real workflow run and active enforcement before W1 merges, and do not bypass the rule. If the repository cannot enforce it, stop for an operator decision rather than silently making it advisory. macOS-specific/private-HEIC validation remains local and separately recorded; hosted jobs use synthetic fixtures without credentials or personal photos.
+
 Focused scenarios:
 
 - Default/explicit copy retains sources and verifies fresh target bytes; explicit move removes only after verification/registration.
@@ -548,19 +621,22 @@ Focused scenarios:
 - Known and same-run duplicates; repeated copy runs; identical/different-content target collisions; offline original archive.
 - Exact and near cache matches at inside/outside radius boundaries; antimeridian/high-latitude distances; conflicting labels; insufficient cached detail; attempted fallback reuse; no new anchors from proximity hits.
 - Ordinary dry run: zero requests, transfers, directory creation, or import records. Explicit resolution: cache writes only.
+- Online consent: a default-no prompt precedes every invocation's first uncached request and any writes/transfers; decline, end-of-input, and noninteractive input produce exit 2 with exactly zero such effects. Cache-only and ordinary previews do not prompt.
+- ExifTool capability/output checks distinguish unsupported flags/JSON shape from corrupt inputs or absent metadata and record the actually tested executable version.
 - Provider authentication, malformed/oversized responses, timeout/5xx/429 retry counts, and secret redaction.
 - Corrupt/newer catalog, writer contention, transaction failures, disk-full/hash mismatch, source edits, and failpoints before/after each transfer transition.
 - Restart under copy after an interrupted move never deletes the source; foreign/unknown target ownership never authorizes cleanup.
+- Completed journal rows remain diagnostic history, never replayed; newer-schema rollback is rejected and migrations cannot bypass pending recovery or the closed-backup prerequisite.
 
 Unit tests use synthetic metadata/provider objects. Integration tests use temporary directories, byte fixtures, and SQLite databases. Validate the provided HEIC locally with ExifTool and a fake geocoder; never commit the private image or send its coordinates during assistant validation. Real provider smoke tests, if later authorized, use public nonpersonal example coordinates and are not required for routine tests.
 
-GitHub-hosted continuous integration and the hosted Copilot review loop are selected. Run normal checks without skip markers or Actions suppression; keep local self-review and applicable validation. Future application workflows run without private keys/photos; macOS-specific validation is local. No repository-defined application/test workflow exists at publication time; GitHub may register a dynamic Copilot workflow for the hosted reviews. These documentation pull requests therefore do not claim a hosted application-test run or passing application checks. Add the application checks with the authorized package/testing work, not as an unrelated documentation-bootstrap change.
+GitHub-hosted continuous integration and the hosted Copilot review loop are selected. Run normal checks without skip markers or Actions suppression; keep local self-review and applicable validation. No repository-defined application/test workflow exists at publication time; GitHub registered a dynamic Copilot workflow for the hosted reviews. These documentation pull requests therefore do not claim a hosted application-test run or passing application checks. W1 owns adding and enforcing the application check under future Build authorization, not as an unrelated documentation-publication change.
 
 ### O. Approval, Publication, and Next Actions
 
 1. Complete: the operator approved this full design, its catalog clarification, and the seven-item breakdown on 2026-12-04, then selected hosted validation.
-2. Authorized publication: use `docs/architecture/requirements/`, the separate inventory bootstrap on `chore/bootstrap-tracking-d96e8013`, and this design on `prd/photo-organizer-d96e8013`. Open both pull requests ready for review, request Copilot review, and leave both unmerged.
-3. Before implementation: obtain explicit merge authorization and satisfy applicable review/check gates for the publication pull requests. Design approval is not a nonexistent merged design pull request.
+2. Authorized publication: inventory [#10](https://github.com/toddysm/picture-classification/pull/10) is merged. For this design [#11](https://github.com/toddysm/picture-classification/pull/11), address every review comment, push the fixes, reply with the fixing commit and resolve each thread, then merge only after applicable validation/review gates pass, as explicitly authorized by the operator.
+3. Before implementation: verify both publication pull requests are merged. Design approval alone is not a merged design artifact, and neither publication authorization permits application implementation.
 4. Request specific Build authorization covering the concrete implementation branches, one pull request per work item, review-fix replies/resolutions, permitted merges, and safe cleanup. Do not start implementation on the strength of publication approval.
 5. Before closing the feature: complete every required implementation item and the final user-documentation item, then merge the capability-inventory close-out that records verified implementation.
 
@@ -574,6 +650,6 @@ No partner/legal launch collaboration is needed for this personal utility, but p
 - [Path-independent catalog clarification](https://github.com/toddysm/picture-classification/issues/4).
 - [Design publication](https://github.com/toddysm/picture-classification/issues/9).
 - [Approved duplicate routing](https://github.com/toddysm/picture-classification/issues/2#issuecomment-7331547763).
-- [ExifTool](https://exiftool.org/) and [HEIC/QuickTime timestamp documentation](https://exiftool.org/TagNames/QuickTime.html).
+- [ExifTool](https://exiftool.org/), [command-line option documentation](https://exiftool.org/exiftool_pod.html), and [HEIC/QuickTime timestamp documentation](https://exiftool.org/TagNames/QuickTime.html).
 - [Geoapify reverse-geocoding documentation](https://apidocs.geoapify.com/docs/geocoding/reverse-geocoding/).
 - [Geoapify pricing and attribution conditions](https://www.geoapify.com/pricing/).
