@@ -7,7 +7,7 @@ not canonical on the default branch until its bootstrap pull request is merged.
 
 The repository currently contains only its introductory [README](../README.md)
 and Python [ignore rules](../.gitignore). No application source, package
-manifest, tests, release, or GitHub Actions workflow exists. Tracking is
+manifest, tests, release, or application/test workflow exists. Tracking is
 issues-only because no GitHub Project is configured.
 
 ## Implemented
@@ -58,7 +58,7 @@ implemented features or an inferred follow-up backlog.
 | Gap | Notes |
 | --- | --- |
 | Application not implemented | The [package/command foundation](https://github.com/toddysm/picture-classification/issues/3) and its dependent items are open; no application behavior or platform support has been certified. |
-| No hosted test workflow yet | Hosted mode is selected, but no Actions workflow exists to run. Automated application checks belong to the subsequently authorized implementation work; this documentation-only bootstrap does not add a workflow or claim a passing run. |
+| No hosted test workflow yet | Hosted mode is selected, but no repository-defined application/test workflow exists. GitHub's dynamically registered Copilot review workflow is separate from application validation. Automated application checks belong to the subsequently authorized implementation work; this documentation-only bootstrap does not add a test workflow or claim a passing application-test run. |
 | User documentation pending | The required [user-documentation item](https://github.com/toddysm/picture-classification/issues/8) is open. The introductory README is not a completed installation or usage guide. |
 | Embedded metadata validation pending | The [metadata/path item](https://github.com/toddysm/picture-classification/issues/5) must validate embedded HEIC metadata locally. Preliminary indexed metadata inspection is not proof of parser support. |
 | Publication and build gates remain | The bootstrap and design pull requests must be reviewed and explicitly authorized for merge. Application implementation and final inventory close-out remain separate gates. |
