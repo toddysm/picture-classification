@@ -203,7 +203,7 @@ The external catalog records real-run summaries and operations for longitudinal 
 
 ### 12. Security and Privacy
 
-Run as the existing operating-system user, without elevation. Source needs read access; library/catalog need write access; move additionally needs source-directory removal permission.
+Run as the existing operating-system user, without elevation. Source photos need read access; the library and catalog need write access for a real import. Routing duplicates in either copy or move mode also requires write access within `source/Duplicates` and permission to create it in the source directory if missing. Move additionally requires permission to remove original source entries. Ordinary dry runs require no write access; explicit location-resolution previews need catalog/cache write access only.
 
 Photo bytes, hashes, metadata, run history, and cache remain local/external to the code repository. Only configured coordinates and lookup settings go to the selected provider over certificate-verified HTTPS. Geography-service residency and retention are provider-controlled; no in-region-processing or compliance guarantee is made. The operator must knowingly accept that disclosure before an online run.
 
