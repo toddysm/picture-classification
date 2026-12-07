@@ -1,9 +1,10 @@
 # Project State
 
-Capability inventory updated on 2026-12-04. The initial inventory was merged
+Capability inventory updated on 2026-12-07 (UTC). The initial inventory was merged
 through [#10](https://github.com/toddysm/picture-classification/pull/10).
-The approved design is published with this inventory reconciliation through
-[#11](https://github.com/toddysm/picture-classification/pull/11).
+The approved design and its inventory reconciliation were merged through
+[#11](https://github.com/toddysm/picture-classification/pull/11) on 2026-12-07 (UTC)
+at [4490b23](https://github.com/toddysm/picture-classification/commit/4490b2311f1379033898e5970292d7de8c72861defe6fc630a2c6d7fc196bb4a).
 
 The repository contains its introductory [README](../README.md),
 Python [ignore rules](../.gitignore), and the approved
@@ -21,10 +22,18 @@ None. Design approval is not implementation or release evidence.
 
 ## In progress
 
-No application capability is being implemented. Design publication is tracked
-by [#9](https://github.com/toddysm/picture-classification/issues/9), with review
-and merge evidence on [#11](https://github.com/toddysm/picture-classification/pull/11).
+No application capability is being implemented. Design publication
+[#9](https://github.com/toddysm/picture-classification/issues/9) is complete and
+closed following the merge of
+[#11](https://github.com/toddysm/picture-classification/pull/11).
 Documentation delivery does not authorize application implementation.
+
+The open feature [#1](https://github.com/toddysm/picture-classification/issues/1)
+retains its seven required implementation/documentation items.
+Resumable state and checkpoint references live in the existing
+[feature ledger](https://github.com/toddysm/picture-classification/issues/1#issuecomment-7300826879)
+and [publication ledger](https://github.com/toddysm/picture-classification/issues/9#issuecomment-7420059792);
+historical issue-body snapshots are not the current state.
 
 | Capability | Feature slug | Tracking issue | PRD doc | Docs |
 | --- | --- | --- | --- | --- |

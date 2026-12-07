@@ -2,17 +2,17 @@
 
 - Status: design and breakdown approved on 2026-12-04; review clarifications incorporated; application implementation not authorized.
 - Prepared for: @toddysm.
-- Updated: 2026-12-04.
+- Updated: 2026-12-07 (UTC; publication-status reconciliation only).
 - Feature: [#1](https://github.com/toddysm/picture-classification/issues/1).
 - Required copy/move refinement: [#2](https://github.com/toddysm/picture-classification/issues/2).
 - Design publication: [#9](https://github.com/toddysm/picture-classification/issues/9).
 - Planning format: full, document-backed.
 - Validation mode: GitHub-hosted continuous integration and hosted review.
-- Publication: inventory [#10](https://github.com/toddysm/picture-classification/pull/10) merged; design [#11](https://github.com/toddysm/picture-classification/pull/11) authorized to merge after feedback and validation gates pass; no application implementation is authorized.
+- Publication: inventory [#10](https://github.com/toddysm/picture-classification/pull/10) merged; design [#11](https://github.com/toddysm/picture-classification/pull/11) merged on 2026-12-07 (UTC) at [4490b23](https://github.com/toddysm/picture-classification/commit/4490b2311f1379033898e5970292d7de8c72861defe6fc630a2c6d7fc196bb4a); no application implementation is authorized.
 - Approval: [design and breakdown checkpoint](https://github.com/toddysm/picture-classification/issues/1#issuecomment-7419851828).
 - Approved draft SHA-256 (256-bit Secure Hash Algorithm): `5eeae115947ee7c595b6e8f428a260b02a934fae84f0601a81bf64877c2c4681`, together with the path-independent catalog clarification captured in [#4](https://github.com/toddysm/picture-classification/issues/4).
 
-This document publishes the approved requirements, technical choices, defaults, and work breakdown. It incorporates the approved catalog clarification and review details for the existing safety, privacy, validation, and documentation obligations; it does not add implementation features or rewrite captured work-item bodies. Design approval is not evidence that the application exists or its validation gates have passed. The two documentation merges are authorized subject to their gates; moving photos, reading credentials, making location requests, and building the application remain separately gated.
+This document publishes the approved requirements, technical choices, defaults, and work breakdown. It incorporates the approved catalog clarification and review details for the existing safety, privacy, validation, and documentation obligations; it does not add implementation features or rewrite captured work-item bodies. Design approval is not evidence that the application exists or its validation gates have passed. Both documentation publications are merged; moving photos, reading credentials, making location requests, and building the application remain separately gated.
 
 ## Part I - Product Requirements
 
